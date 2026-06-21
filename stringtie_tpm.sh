@@ -17,7 +17,7 @@ for i in *.bam; do
   echo "processing $i..."
   date
   stringtie "$i" -p "$THREADS" \
-    -G $REF_DIR/Vfaba.Tiffany.v1.gff3 \
+    -G $REF_DIR/Vfaba.gtf \
     -o $OUTPUT_DIR/$file"_TPM.gtf" \
     -B \
     -A $OUTPUT_DIR/$file"_gene_abundance.txt"
