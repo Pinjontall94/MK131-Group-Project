@@ -198,5 +198,35 @@ GOEnrichment("topGO_results_test_BP_no_intrxn.txt",
 ####################################
 # Prep for WGCNA and export to local
 ####################################
-install.packages("data.table")j
+
+# Summarize the TPM files (example for kallisto, adapt if you used a different mapper)
+install.packages("data.table")
 library(data.table)
+
+# Define paths
+abund_files <- list.files(
+  "/vol/mk131vm02b/Alignment/testset/kallisto/paired",
+  pattern = "abundance\\.tsv$",
+  full.names = TRUE,
+  recursive = TRUE)
+
+# Extract sample names
+sample_names <- basename(dirname(abund_files))
+
+# Extract each file into an object, keep the cols (rename if necessary), and rename ID with sample name
+dt_list <- mapply(
+  FUN = function(file, name) {
+    dt <- fread(file, select = c("target_id", "tpm"))
+    setnames(dt, "tpm", paste0(name, "_tpm"))
+    return(dt)
+  },
+  file = abund_files,
+  name = sample_names,
+  SIMPLIFY = FALSE)
+
+# Merge all objects
+merged <- Reduce(function(x, y) merge(x, y, by = "target_id", all = TRUE), 
+  dt_list)
+
+# Output
+fwrite(merged, "kallisto_TPM.txt", quote = FALSE, sep = "\t")
