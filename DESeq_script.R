@@ -158,18 +158,45 @@ write.csv(as.data.frame(sig.intrxn.none),
 BiocManager::install("topGO")
 library(topGO)
 
-# Read in the total GO terms and match them to the topGO format
-geneID2GO<-readMappings("Annotation/output/V.faba.Tiffany.v1.emapper.GO_extracted.csv")
-geneNames <- names(geneID2GO)
 
-# Read in your list of interesting genes and match them to the topGO format
-deg_list<-read.csv("Alignment/testset/kallisto/kallisto_deseq2_significant_genes.csv")
-deg<-c(deg_list$X)
-geneList <- factor(as.integer(geneNames %in% deg))
-names(geneList) <- geneNames
+GOEnrichment <- function(outFile, emapperExtr, kallistoSigGenes) {
+  # Read in the total GO terms and match them to the topGO format
+  geneID2GO<-readMappings(emapperExtr)
+  geneNames <- names(geneID2GO)
+
+  # Read in your list of interesting genes and match them to the topGO format
+  deg_list <- read.csv(kallistoSigGenes)
+  deg <- c(deg_list$X)
+
+  geneList <- factor(as.integer(geneNames %in% deg))
+  names(geneList) <- geneNames
+
+  # Construct topGO object for a selected category
+  GOdata <- new("topGOdata",
+    ontology = "BP",
+    allGenes = geneList,
+    annot = annFUN.gene2GO,
+    gene2GO = geneID2GO)
+ 
+  # Test the significance of enrichment for each GO term
+  result.elim <- runTest(GOdata, algorithm = "elim", statistic = "Fisher")
+
+  # Summarize data in tabular format and output
+  tab <- GenTable(GOdata, elimFisher = result.elim, orderBy = "elimFisher", topNodes = 20)
+  write.table(tab, file = outFile, sep = "\t", quote = FALSE, row.names = FALSE)
+}
+
+GOEnrichment("topGO_results_test_BP.txt", 
+             "Annotation/output/V.faba.Tiffany.v1.emapper.GO_extracted.csv",
+             "Alignment/testset/kallisto/kallisto_deseq2_significant_genes.csv")
+
+GOEnrichment("topGO_results_test_BP_no_intrxn.txt", 
+             "Annotation/output/V.faba.Tiffany.v1.emapper.GO_extracted.csv",
+             "Alignment/testset/kallisto/kallisto_deseq2_sig_genes_intrxn_none.csv")
+
 
 ####################################
 # Prep for WGCNA and export to local
 ####################################
-install.packages("data.table")
+install.packages("data.table")j
 library(data.table)
