@@ -151,3 +151,25 @@ res.intrxn.none.ordered <- res.intrxn.none[order(res.intrxn.none$padj),]
 sig.intrxn.none <- subset(res.intrxn.none.ordered, padj < 0.05)
 write.csv(as.data.frame(sig.intrxn.none),
           file="kallisto_deseq2_sig_genes_intrxn_none.csv")
+
+#############################################################
+# GO (Gene Ontology) Enrichment (after running eggnog-mapper)
+#############################################################
+BiocManager::install("topGO")
+library(topGO)
+
+# Read in the total GO terms and match them to the topGO format
+geneID2GO<-readMappings("Annotation/output/V.faba.Tiffany.v1.emapper.GO_extracted.csv")
+geneNames <- names(geneID2GO)
+
+# Read in your list of interesting genes and match them to the topGO format
+deg_list<-read.csv("Alignment/testset/kallisto/kallisto_deseq2_significant_genes.csv")
+deg<-c(deg_list$X)
+geneList <- factor(as.integer(geneNames %in% deg))
+names(geneList) <- geneNames
+
+####################################
+# Prep for WGCNA and export to local
+####################################
+install.packages("data.table")
+library(data.table)
