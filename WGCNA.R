@@ -274,18 +274,21 @@ dev.off()
 #  significance level if desired (0.05 here) [extract?]
 seed_weight_sig <- row.names(subset(moduleTraitPvalue, (moduleTraitPvalue[, 5] <
                                                           0.05) == TRUE))
+plant_height_sig <- row.names(subset(moduleTraitPvalue, (moduleTraitPvalue[, 6] <
+                                                          0.05) == TRUE))
 ccm_sig <- row.names(subset(moduleTraitPvalue, (moduleTraitPvalue[, 9] <
                                                           0.05) == TRUE))
+hundred_seed_sig <- row.names(subset(moduleTraitPvalue, (moduleTraitPvalue[, 4] <
+                                                           0.05) == TRUE))
+pod_size_sig <- row.names(subset(moduleTraitPvalue, (moduleTraitPvalue[, 2] <
+                                                           0.05) == TRUE))
+mda_sig <- row.names(subset(moduleTraitPvalue, (moduleTraitPvalue[, 10] <
+                                                          0.05) == TRUE))
+
 seed_weight_sig
 ccm_sig
 
 # Extract all genes from a specific module
-green <- data.frame(names(datExpr)[mergedColors == "green"], "green")
-names(green) <- c("gene", "module")
-write.csv(green,
-          file = "all_green.csv",
-          row.names = F,
-          quote = F)
 magenta <- data.frame(names(datExpr)[mergedColors == "magenta"], "magenta")
 names(magenta) <- c("gene", "module")
 write.csv(magenta,
@@ -297,14 +300,11 @@ write.csv(magenta,
 #######################################
 # Module Membership Analysis 
 #######################################
-# args: datTraits, traitVar, MEs, datExpr
 
 # Define variable (yield in this case, for seed weight):
 YIE <- as.data.frame(datTraits$seed_weight)
-CCM <- as.data.frame(datTraits$CCM)
-
 names(YIE) <- "YIE"
-names(CCM) <- "CCM"
+
 # Get names (colors) of the modules:
 modNames <- substring(names(MEs), 3)
 # Calculate module membership for each gene:
@@ -313,22 +313,14 @@ geneModuleMembership <- as.data.frame(cor(datExpr, MEs, use = "p"))
 MMPvalue <- as.data.frame(corPvalueStudent(as.matrix(geneModuleMembership), nSamples))
 
 names(geneModuleMembership) <- paste("MM", modNames, sep = "")
-
 names(MMPvalue) <- paste("p.MM", modNames, sep = "")
 
 
 # Calculate each gene‘s significance for the specific chosen trait:
-# geneTraitSignificance <- as.data.frame(cor(datExpr, YIE, use = "p"))
-geneTraitSignificance <- as.data.frame(cor(datExpr, CCM, use = "p"))
-
-
+geneTraitSignificance <- as.data.frame(cor(datExpr, YIE, use = "p"))
 GSPvalue <- as.data.frame(corPvalueStudent(as.matrix(geneTraitSignificance), nSamples))
-
-# names(geneTraitSignificance) = paste("GS.", names(YIE), sep = "")
-names(geneTraitSignificance) = paste("GS.", names(CCM), sep = "")
-
-# names(GSPvalue) = paste("p.GS.", names(YIE), sep = "")
-names(GSPvalue) = paste("p.GS.", names(CCM), sep = "")
+names(geneTraitSignificance) = paste("GS.", names(YIE), sep = "")
+names(GSPvalue) = paste("p.GS.", names(YIE), sep = "")
 
 # Select a module of interest:
 module <- "magenta"
@@ -347,7 +339,7 @@ verboseScatterplot(
   abs(geneModuleMembership[moduleGenes, column]),
   abs(geneTraitSignificance[moduleGenes, 1]),
   xlab = paste("Module Membership in", module, "module"),
-  ylab = "Gene significance for CCM",
+  ylab = "Gene significance for Seed Yield",
   main = paste("Module membership vs. gene significance\n"),
   cex.main = 1.2,
   cex.lab = 1.2,
@@ -363,23 +355,15 @@ abline(v = 0.8, lty = 2)
 # Select genes surpassing a certain trait correlation in a given module:
 sig_mem <- data.frame(geneModuleMembership, geneTraitSignificance, mergedColors)
 
-# YIE_sig_magenta <- subset(sig_mem,
-#                           abs(sig_mem$GS.YIE) > 0.3 & sig_mem$mergedColors == "magenta")
-# write.csv(
-#   YIE_sig_magenta,
-#   file = "selected_seed_yield_magenta.csv",
-#   row.names = F,
-#   quote = F
-# )
-
-CCM_sig_magenta <- subset(sig_mem,
+YIE_sig_magenta <- subset(sig_mem,
                           abs(sig_mem$GS.YIE) > 0.3 & sig_mem$mergedColors == "magenta")
 write.csv(
   YIE_sig_magenta,
-  file = "selected_CCM_magenta.csv",
+  file = "selected_seed_yield_magenta.csv",
   row.names = F,
   quote = F
 )
+
 
 
 #########################################
@@ -393,7 +377,7 @@ geneNames <- names(geneID2GO)
 
 # Read in your list of interesting genes and match them to the topGO format:
 deg_list <- read.csv("all_magenta.csv") 
-# alternative: deg_list<-read.csv(„selected_seed_yield_green.csv")
+# alternative: deg_list<-read.csv(„selected_seed_yield_magenta.csv")
 deg <- c(deg_list$gene)
 geneList <- factor(as.integer(geneNames %in% deg))
 names(geneList) <- geneNames
@@ -412,27 +396,6 @@ GOdata <- new("topGOdata",
 result.elim <- runTest(GOdata, algorithm = "elim", statistic = "Fisher")
 # Summarize data in tabular format and output:
 tab <- GenTable(GOdata, elimFisher = result.elim, orderBy = "elimFisher", topNodes = 20)
-# write.table(tab, file = "topGO_results_all_green_seed_yield_BP.txt", sep = "\t", quote = FALSE, row.names = FALSE)
-write.table(tab, file = "topGO_results_all_magenta_CCM_BP.txt", sep = "\t", quote = FALSE, row.names = FALSE)
+write.table(tab, file = "topGO_results_all_magenta_seed_yield_BP.txt", sep = "\t", quote = FALSE, row.names = FALSE)
 
-cmp_deg_to_bg <- function(outFile, emappings, moduleGenesCSV, topNodes) {
-  geneID2GO <- readMappings("Annotation/V.faba.Tiffany.v1.emapper.GO_extracted.csv")
-  geneNames <- names(geneID2GO)
-  deg_list <- read.csv(moduleGenesCSV)
-  deg <- c(deg_list$gene)
-  geneList <- factor(as.integer(geneNames %in% deg))
-  names(geneList) <- geneNames
-  GOdata <- new("topGOdata",
-                ontology = "BP",
-                allGenes = geneList,
-                annot = annFUN.gene2GO,
-                gene2GO = geneID2GO)
-  result.elim <- runTest(GOdata, algorithm = "elim", statistic = "Fisher")
-  tab <- GenTable(GOdata, elimFisher = result.elim, orderBy = "elimFisher", topNodes)
-  write.table(tab, file = outFile, sep = "\t", quote = FALSE, row.names = FALSE)
-}
 
-cmp_deg_to_bg(outFile = "topGO_results_all_magenta_CCM_BP-1.txt",
-              emappings = "Annotation/V.faba.Tiffany.v1.emapper.GO_extracted.csv",
-              moduleGenesCSV = "all_magenta.csv",
-              topNodes = 20)
