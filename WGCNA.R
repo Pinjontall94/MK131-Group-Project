@@ -193,7 +193,7 @@ tiff(
 )
 plotDendroAndColors(
   net$dendrograms[[1]],
-  mergedColors[net$blockGenes[[1]]],
+  moduleColors[net$blockGenes[[1]]],
   "Module colors",
   dendroLabels = FALSE,
   hang = 0.03,
@@ -226,8 +226,8 @@ dev.off()
 # Define numbers of genes and samples:
 nGenes <- ncol(datExpr)
 nSamples <- nrow(datExpr)
-# Recalculate MEs with color labels (orig: moduleColors, now: mergedColors, correct?):
-MEs0 <- moduleEigengenes(datExpr, mergedColors)$eigengenes
+# Recalculate MEs with color labels (orig: moduleColors, now: moduleColors, correct?):
+MEs0 <- moduleEigengenes(datExpr, moduleColors)$eigengenes
 MEs <- orderMEs(MEs0)
 # Calculate correlations and p-values:
 moduleTraitCor <- cor(MEs, datTraits, use = "p")
@@ -289,7 +289,7 @@ seed_weight_sig
 ccm_sig
 
 # Extract all genes from a specific module
-magenta <- data.frame(names(datExpr)[mergedColors == "magenta"], "magenta")
+magenta <- data.frame(names(datExpr)[moduleColors == "magenta"], "magenta")
 names(magenta) <- c("gene", "module")
 write.csv(magenta,
           file = "all_magenta.csv",
@@ -326,7 +326,7 @@ names(GSPvalue) = paste("p.GS.", names(YIE), sep = "")
 module <- "magenta"
 column <- match(module, modNames)
 
-moduleGenes <- mergedColors == module
+moduleGenes <- moduleColors == module
 
 
 
@@ -348,15 +348,15 @@ verboseScatterplot(
 )
 
 # Select a threshold [extract?]
-abline(h = 0.6, lty = 2)
+abline(h = 0.2, lty = 2)
 abline(v = 0.8, lty = 2)
 
 
 # Select genes surpassing a certain trait correlation in a given module:
-sig_mem <- data.frame(geneModuleMembership, geneTraitSignificance, mergedColors)
+sig_mem <- data.frame(geneModuleMembership, geneTraitSignificance, moduleColors)
 
 YIE_sig_magenta <- subset(sig_mem,
-                          abs(sig_mem$GS.YIE) > 0.3 & sig_mem$mergedColors == "magenta")
+                          abs(sig_mem$GS.YIE) > 0.3 & sig_mem$moduleColors == "magenta")
 write.csv(
   YIE_sig_magenta,
   file = "selected_seed_yield_magenta.csv",
@@ -399,3 +399,24 @@ tab <- GenTable(GOdata, elimFisher = result.elim, orderBy = "elimFisher", topNod
 write.table(tab, file = "topGO_results_all_magenta_seed_yield_BP.txt", sep = "\t", quote = FALSE, row.names = FALSE)
 
 
+############################################
+# Look at the annotation
+############################################
+
+# Read in the annotation from eggNOG and merge with respective module:
+annotation<-read.csv("Annotation/Vfaba.Tiffany.v1.emapper.annotations", sep="\t", header=F, skip=5)
+annotation_reduced<-as.data.frame(annotation[,1], annotation[,8])
+selected_magenta_annotated<-merge(deg_list, annotation_reduced, by.x="X", by.y="gene", all=F)
+magenta_reduced<-data.frame(selected_magenta_annotated$X, selected_magenta_annotated$MEmagenta,
+                          selected_magenta_annotated$GS.YIE, selected_magenta_annotated$description)
+names(magenta_reduced)<-c("gene", "membership","significance","description")
+
+
+# Read in TPM matrix again, rename and merge with annotated module genes:
+tpm<-read.table(file="kallisto_TPM.txt", header=T)
+names(tpm)<-
+  c("ID","Tiffany_L_1","Tiffany_L_2","Tiffany_L_3","FAB238_L_1","FAB238_L_2","FAB238_L_3",
+    "Giza617_L_1","Giza617_L_2","Giza617_L_3","Sakha4_L_1","Sakha4_L_2","Sakha4_L_3",
+    "Tiffany_H_1","Tiffany_H_2","Tiffany_H_3","FAB238_H_1","FAB238_H_2","FAB238_H_3",
+    "Giza617_H_1","Giza617_H_2","Giza617_H_3","Sakha4_H_1","Sakha4_H_2","Sakha4_H_3")
+magenta_tpm_annotated<-merge(magenta_reduced,tpm, by.x="gene", by.y="ID", all=F)
