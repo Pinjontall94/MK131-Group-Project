@@ -406,7 +406,7 @@ write.table(tab, file = "topGO_results_all_magenta_seed_yield_BP.txt", sep = "\t
 # Read in the annotation from eggNOG and merge with respective module:
 annotation<-read.csv("Annotation/Vfaba.Tiffany.v1.emapper.annotations", sep="\t", header=F, skip=5)
 annotation_reduced<-as.data.frame(annotation[,1], annotation[,8])
-selected_magenta_annotated<-merge(deg_list, annotation_reduced, by.x="X", by.y="gene", all=F)
+selected_magenta_annotated<-merge(deg_list, annotation_reduced, by.x="gene", by.y="gene", all=F)
 magenta_reduced<-data.frame(selected_magenta_annotated$X, selected_magenta_annotated$MEmagenta,
                           selected_magenta_annotated$GS.YIE, selected_magenta_annotated$description)
 names(magenta_reduced)<-c("gene", "membership","significance","description")
@@ -420,3 +420,10 @@ names(tpm)<-
     "Tiffany_H_1","Tiffany_H_2","Tiffany_H_3","FAB238_H_1","FAB238_H_2","FAB238_H_3",
     "Giza617_H_1","Giza617_H_2","Giza617_H_3","Sakha4_H_1","Sakha4_H_2","Sakha4_H_3")
 magenta_tpm_annotated<-merge(magenta_reduced,tpm, by.x="gene", by.y="ID", all=F)
+
+
+# Final Heatmap for gene expression:
+library(pheatmap)
+tpm_heatmap<-
+  pheatmap(magenta_tpm_annotated[,5:28], scale="row")
+tpm_heatmap
