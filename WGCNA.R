@@ -11,7 +11,7 @@ gem <- read.csv("kallisto_TPM.txt", sep = "\t")
 dim(gem)
 names(gem)
 
-# Rename the columns for convienence:
+# Rename the columns for convenience:
 names(gem) <- c(
   "ID",
   "Tiffany_L_1",
@@ -52,12 +52,12 @@ rownames(datExpr0) <- names(gem[2:25])
 str(datExpr0)
 
 
-##################################
-# Noise Filtering [extract?]
-##################################
+# ---------------
+# Noise Filtering
+# ---------------
 
-# Many genes have generally a very low expression and therefore quite noisy. To exclude
-# their impact, we filter the matrix against mean TPM higher than 2.
+# Many genes have generally a very low expression and therefore quite noisy. 
+# To exclude their impact, we filter the matrix against mean TPM higher than 2.
 
 geneMeans <- colMeans(datExpr0)
 thrMean <- 2 # you can change this threshold if you want [extract?]
@@ -75,9 +75,9 @@ gsg <- goodSamplesGenes(datExpr1, verbose = 3)
 gsg$allOK
 
 
-#################################
+# ------------------
 # Check for outliers
-#################################
+# ------------------
 
 # We use the package hclust to cluster the samples based on their expression
 # profiles:
@@ -107,9 +107,11 @@ plot(
 dev.off()
 
 # In some cases, you might want to exclude samples. In that case, change the
-# cutHeight parameter (look at plot) and check how many samples fall in cluster 0: [extract?]
+# cutHeight parameter (look at plot) and check how many samples fall in cluster 0: 
 clust <- cutreeStatic(sampleTree, cutHeight = 100000, minSize = 10)
 table(clust)
+
+
 # cluster 0 contains the outliers, so if you continue with the others, you are safe:
 keepSamples <- (clust > 0)
 datExpr <- datExpr1[keepSamples, ]
@@ -117,12 +119,11 @@ nGenes <- ncol(datExpr)
 nSamples <- nrow(datExpr)
 
 
-###################################
+# --------------------
 # Read phenotypic data
-###################################
+# --------------------
 
-# Please download the phenotypic data from StudIP and place them where
-# you need them.
+# Load in phenotypic data from csv (extension misleading, it's a csv)
 traitData <- read.csv("mk131_phenotypes.txt", sep = "\t")
 
 # Remove columns that hold information we do not need:
@@ -142,9 +143,9 @@ datTraits = allTraits[traitRows, -1]
 rownames(datTraits) = allTraits[traitRows, 1]
 collectGarbage()
 
-##################################
-# Choose a soft thresholding power [extract?]
-##################################
+# --------------------------------
+# Choose a soft thresholding power
+# --------------------------------
 
 # Define the range of powers to check
 powers <- c(1:15)
@@ -153,9 +154,9 @@ powers <- c(1:15)
 sft <- pickSoftThreshold(datExpr, powerVector = powers, verbose = 5)
 
 
-############################################
-# Cluster genes into modules (adjust these!) [extract?]
-############################################
+# --------------------------
+# Cluster genes into modules
+# --------------------------
 
 # The net function is used to cluster all genes according to their gene
 # expression pattern:
@@ -173,15 +174,13 @@ net <- blockwiseModules(
   verbose = 3
 )
 
-##########################
-# Check clusters [file out]
-##########################
+# --------------
+# Check clusters
+# --------------
 
 # Convert labels to colors for plotting
-mergedColors <- labels2colors(net$colors)
+moduleColors <- labels2colors(net$colors)
 
-# alias for mergedColors for compat
-moduleColors <- mergedColors
 # Plot the dendrogram and the module colors underneath
 sizeGrWindow(12, 9)
 tiff(
@@ -203,9 +202,9 @@ plotDendroAndColors(
 dev.off()
 
 
-##############################
-# Expression-Trait Correlation [file out]
-##############################
+# ----------------------------
+# Expression-Trait Correlation
+# ----------------------------
 
 # Extract module eigengenes:
 MEs <- net$MEs
@@ -226,7 +225,7 @@ dev.off()
 # Define numbers of genes and samples:
 nGenes <- ncol(datExpr)
 nSamples <- nrow(datExpr)
-# Recalculate MEs with color labels (orig: moduleColors, now: moduleColors, correct?):
+# Recalculate MEs with color labels:
 MEs0 <- moduleEigengenes(datExpr, moduleColors)$eigengenes
 MEs <- orderMEs(MEs0)
 # Calculate correlations and p-values:
@@ -234,9 +233,9 @@ moduleTraitCor <- cor(MEs, datTraits, use = "p")
 moduleTraitPvalue <- corPvalueStudent(moduleTraitCor, nSamples)
 
 
-#####################################
+# ----------------------
 # Prep the WGCNA Display
-#####################################
+# ----------------------
 
 # To display significance levels with stars, define
 stars <- ifelse(moduleTraitPvalue < 0.001,
@@ -265,13 +264,13 @@ labeledHeatmap(
 )
 dev.off()
 
-############################################
+# ------------------------------
 # Extract Signif. Assoc. Modules
-############################################
+# ------------------------------
 
 # Seed Weight (as a target trait to investigate) is just one option here,
 #  so change to something else if you want, along with a different
-#  significance level if desired (0.05 here) [extract?]
+#  significance level if desired (0.05 here)
 seed_weight_sig <- row.names(subset(moduleTraitPvalue, (moduleTraitPvalue[, 5] <
                                                           0.05) == TRUE))
 plant_height_sig <- row.names(subset(moduleTraitPvalue, (moduleTraitPvalue[, 6] <
@@ -297,9 +296,9 @@ write.csv(magenta,
           quote = F)
 
 
-#######################################
+# --------------------------
 # Module Membership Analysis 
-#######################################
+# --------------------------
 
 # Define variable (yield in this case, for seed weight):
 YIE <- as.data.frame(datTraits$seed_weight)
@@ -366,9 +365,9 @@ write.csv(
 
 
 
-#########################################
+# -------------------------------------
 # Gene Ontology (for WGCNA, not DESeq!)
-#########################################
+# -------------------------------------
 
 # Read in the total GO terms and match them to the topGO format:
 geneID2GO <- readMappings("Annotation/V.faba.Tiffany.v1.emapper.GO_extracted.csv")
@@ -382,9 +381,9 @@ deg <- c(deg_list$gene)
 geneList <- factor(as.integer(geneNames %in% deg))
 names(geneList) <- geneNames
 
-###########################################
+# ------------------------------------
 # Compare DEG List to Background Genes
-###########################################
+# ------------------------------------
 
 # Construct topGO object for a selected category:
 GOdata <- new("topGOdata",
@@ -399,16 +398,21 @@ tab <- GenTable(GOdata, elimFisher = result.elim, orderBy = "elimFisher", topNod
 write.table(tab, file = "topGO_results_all_magenta_seed_yield_BP.txt", sep = "\t", quote = FALSE, row.names = FALSE)
 
 
-############################################
-# Look at the annotation
-############################################
+# ----------------------
+# Look at the annotation (This is the problem section!)
+# ----------------------
 
 # Read in the annotation from eggNOG and merge with respective module:
 annotation<-read.csv("Annotation/Vfaba.Tiffany.v1.emapper.annotations", sep="\t", header=F, skip=5)
-annotation_reduced<-as.data.frame(annotation[,1], annotation[,8])
-selected_magenta_annotated<-merge(deg_list, annotation_reduced, by.x="gene", by.y="gene", all=F)
-magenta_reduced<-data.frame(selected_magenta_annotated$X, selected_magenta_annotated$MEmagenta,
+
+annotation_reduced<-data.frame(annotation[,1], annotation[,8])
+names(annotation_reduced) <- c("gene", "anything") 
+
+selected_magenta_annotated<-merge(deg_list, annotation_reduced, by="gene", all=F)
+
+magenta_reduced<-data.frame(selected_magenta_annotated$Ontology, selected_magenta_annotated$MMmagenta,
                           selected_magenta_annotated$GS.YIE, selected_magenta_annotated$description)
+
 names(magenta_reduced)<-c("gene", "membership","significance","description")
 
 
