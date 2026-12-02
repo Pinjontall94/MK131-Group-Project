@@ -15,13 +15,13 @@ samples <- c("H35_25","H35_26","H35_27",
              "L35_46","L35_47","L35_48")
 
 # read in all kallisto abundance files
-files <- list.files(path=".", pattern="*.tsv", recursive=T, full.names=T)
+files <- list.files(path="Alignment/testset/kallisto/paired/", pattern="*.tsv", recursive=T, full.names=T)
 
 # rename files
 names(files) <- samples
 
 gff <- read.delim(
-  "/vol/mk131vm11b/Reference/Vfaba.Tiffany.v1.gff3",
+  "Reference/Vfaba.Tiffany.v1.gff3",
   comment.char="#",
   header=FALSE,
   sep="\t",
@@ -36,7 +36,7 @@ transcript_id <- sub(".*ID=([^;]+).*", "\\1", transcripts$attributes)
 gene_id <- sub(".*Parent=([^;]+).*", "\\1", transcripts$attributes)
 
 tx2gene <- data.frame(
-  TXNAME = tx_id,
+  TXNAME = transcript_id,
   GENEID = gene_id,
   stringsAsFactors=FALSE
 )
@@ -81,7 +81,7 @@ dds.naive <- DESeqDataSetFromTximport(
 dds <- DESeq(dds.naive)
 
 # Store results (view with `summary()`)
-res. <- results(dds)
+res <- results(dds)
 res.geno.Tiffany.Sakha4 <- results(dds, contrast=c("genotype","Tiffany","Sakha4"))
 
 # Plot the data so far
@@ -100,23 +100,27 @@ plotMA(res.lfc)
 dev.off()
 
 # Heatmap of top genes
-genHeatmap <- function(res, dds, pdfName) {
-  r <- res[order(res$padj), ]
-  r <- r[!is.na(r$padj), ]
-  topGenes <- head(rownames(r), 50)
+genHeatmap <- function(res) {
+  res.ordered <- res[order(res$padj), ]
+  res.ordered <- res.ordered[!is.na(res.ordered$padj), ]
+
+  topGenes <- head(rownames(res.ordered), 50)
   mat <- counts(dds, normalized = TRUE)
   mat <- mat[topGenes, ]
   mat <- log2(mat + 1)
-  pdf(pdfName, width = 8, height = 8)
+
   pheatmap(mat,
            scale = "row",
            clustering_distance_rows="euclidean",
            clustering_distance_columns="euclidean",
            clustering_method="complete")
-  dev.off()
 }
 
-genHeatmap(res, dds, "test-heatmap-top50.pdf")
+pdf("test-heatmap-top50.pdf", width = 8, height = 8)
+genHeatmap(res)
+dev.off()
+
+
 
 genVolcano <- function(res) {
   res_df <- as.data.frame(res)
@@ -143,78 +147,3 @@ sig <- subset(res.ordered, padj < 0.05)
 # Output:
 write.csv(as.data.frame(sig),
           file="kallisto_deseq2_sig_genes.csv")
-
-# -----------------------------------------------------------
-# GO (Gene Ontology) Enrichment (after running eggnog-mapper)
-# -----------------------------------------------------------
-BiocManager::install("topGO")
-library(topGO)
-
-
-GOEnrichment <- function(outFile, emapperExtr, kallistoSigGenes) {
-  # Read in the total GO terms and match them to the topGO format
-  geneID2GO<-readMappings(emapperExtr)
-  geneNames <- names(geneID2GO)
-
-  # Read in your list of interesting genes and match them to the topGO format
-  deg_list <- read.csv(kallistoSigGenes)
-  deg <- c(deg_list$X)
-
-  geneList <- factor(as.integer(geneNames %in% deg))
-  names(geneList) <- geneNames
-
-  # Construct topGO object for a selected category
-  GOdata <- new("topGOdata",
-    ontology = "BP",
-    allGenes = geneList,
-    annot = annFUN.gene2GO,
-    gene2GO = geneID2GO)
- 
-  # Test the significance of enrichment for each GO term
-  result.elim <- runTest(GOdata, algorithm = "elim", statistic = "Fisher")
-
-  # Summarize data in tabular format and output
-  tab <- GenTable(GOdata, elimFisher = result.elim, orderBy = "elimFisher", topNodes = 20)
-  write.table(tab, file = outFile, sep = "\t", quote = FALSE, row.names = FALSE)
-}
-
-GOEnrichment("topGO_results_test_BP.txt", 
-             "Annotation/output/V.faba.Tiffany.v1.emapper.GO_extracted.csv",
-             "Alignment/testset/kallisto/kallisto_deseq2_sig_genes.csv")
-
-
-# ----------------------------------
-# Prep for WGCNA and export to local
-# ----------------------------------
-
-# Summarize the TPM files (example for kallisto, adapt if you used a different mapper)
-install.packages("data.table")
-library(data.table)
-
-# Define paths
-abund_files <- list.files(
-  "/vol/mk131vm02b/Alignment/testset/kallisto/paired",
-  pattern = "abundance\\.tsv$",
-  full.names = TRUE,
-  recursive = TRUE)
-
-# Extract sample names
-sample_names <- basename(dirname(abund_files))
-
-# Extract each file into an object, keep the cols (rename if necessary), and rename ID with sample name
-dt_list <- mapply(
-  FUN = function(file, name) {
-    dt <- fread(file, select = c("target_id", "tpm"))
-    setnames(dt, "tpm", paste0(name, "_tpm"))
-    return(dt)
-  },
-  file = abund_files,
-  name = sample_names,
-  SIMPLIFY = FALSE)
-
-# Merge all objects
-merged <- Reduce(function(x, y) merge(x, y, by = "target_id", all = TRUE), 
-  dt_list)
-
-# Output
-fwrite(merged, "kallisto_TPM.txt", quote = FALSE, sep = "\t")
